@@ -3,6 +3,34 @@
 // modul durch ki ersetzen (neuer branch)
 // -> direkt testen mit playwright
 
+/** Grenzen der BMI-Kategorien (WHO) und der dargestellte Bereich der Skala. */
+const BMI_CATEGORIES = [
+    { key: 'under', label: 'Untergewicht', from: 15, to: 18.5 },
+    { key: 'normal', label: 'Normalgewicht', from: 18.5, to: 25 },
+    { key: 'over', label: 'Übergewicht', from: 25, to: 30 },
+    { key: 'obese', label: 'Adipositas', from: 30, to: 40 }
+];
+const SCALE_MIN = 15;
+const SCALE_MAX = 40;
+
+const numberFormat = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Eine Nachkommastelle, echtes Minuszeichen. */
+function formatNumber(value, { signed = false } = {}) {
+    const text = numberFormat.format(Math.abs(value));
+    if (value < 0) return `−${text}`;
+    if (signed && value > 0) return `+${text}`;
+    return text;
+}
+
+function formatShortDate(date) {
+    return date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+}
+
+function categoryFor(bmi) {
+    return BMI_CATEGORIES.find((c) => bmi < c.to) || BMI_CATEGORIES[BMI_CATEGORIES.length - 1];
+}
+
 /**
  * Data class representing a single BMI tracking record.
  */
@@ -22,9 +50,9 @@ class BmiTracking {
 
     get formattedDate() {
         if (isNaN(this.date.getTime())) {
-            return 'Invalid Date';
+            return 'Ungültiges Datum';
         }
-        return this.date.toLocaleDateString('en-US', {
+        return this.date.toLocaleDateString('de-DE', {
             year: 'numeric',
             month: 'short',
             day: 'numeric'
@@ -32,21 +60,19 @@ class BmiTracking {
     }
 
     get formattedBmi() {
-        return this.bmi.toFixed(1);
+        return formatNumber(this.bmi);
+    }
+
+    get formattedWeight() {
+        return this.weightKg !== null ? `${formatNumber(this.weightKg)} kg` : '–';
     }
 
     get category() {
-        if (this.bmi < 18.5) return 'Underweight';
-        if (this.bmi < 25.0) return 'Normal';
-        if (this.bmi < 30.0) return 'Overweight';
-        return 'Obese';
+        return categoryFor(this.bmi).label;
     }
 
     get categoryCssClass() {
-        if (this.bmi < 18.5) return 'badge-underweight';
-        if (this.bmi < 25.0) return 'badge-normal';
-        if (this.bmi < 30.0) return 'badge-overweight';
-        return 'badge-obese';
+        return `cat--${categoryFor(this.bmi).key}`;
     }
 }
 
@@ -69,15 +95,155 @@ class BmiTrackingStubService {
     }
 }
 
+/** Wunsch-BMI aus den Einstellungen, falls gesetzt. */
+async function loadWishBmi() {
+    if (!window.BmiStorage) return null;
+    try {
+        const settings = await window.BmiStorage.getSettings();
+        const wish = Number(settings && settings.wishBmi);
+        return settings && settings.wishBmi !== '' && Number.isFinite(wish) ? wish : null;
+    } catch (error) {
+        return null;
+    }
+}
+
 /**
  * Initializes and renders the dashboard with tracking data.
  */
-function initDashboard() {
+async function initDashboard() {
     const trackings = BmiTrackingStubService.getRecentTrackings();
+    const wishBmi = await loadWishBmi();
 
+    renderPeriod(trackings);
+    renderScale(trackings, wishBmi);
     renderOverviewStats(trackings);
     renderTrackingsTable(trackings);
-    renderChart(trackings);
+    renderChart(trackings, wishBmi);
+}
+
+function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+}
+
+/** Zeitraum als Seitenuntertitel, z. B. „10.–26. Oktober 2026 · 5 Messungen“. */
+function renderPeriod(trackings) {
+    if (!trackings.length) return;
+    const first = trackings[0].date;
+    const last = trackings[trackings.length - 1].date;
+    const long = { day: 'numeric', month: 'long', year: 'numeric' };
+    let range;
+    if (first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth()) {
+        range = `${first.getDate()}.–${last.toLocaleDateString('de-DE', long)}`;
+    } else {
+        range = `${first.toLocaleDateString('de-DE', long)} – ${last.toLocaleDateString('de-DE', long)}`;
+    }
+    setText('period', range);
+}
+
+/** Position auf der Skala in Prozent. */
+function scalePercent(bmi) {
+    const clamped = Math.min(SCALE_MAX, Math.max(SCALE_MIN, bmi));
+    return ((clamped - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
+}
+
+/**
+ * Zeichnet die BMI-Skala: vier Kategorien, Maßband-Ticks je BMI-Punkt,
+ * Marker auf dem aktuellen Wert und Ring auf dem Wunsch-BMI.
+ */
+function renderScale(trackings, wishBmi) {
+    const track = document.getElementById('scale-track');
+    const ticks = document.getElementById('scale-ticks');
+    const labels = document.getElementById('scale-labels');
+    const marker = document.getElementById('scale-marker');
+    const target = document.getElementById('scale-target');
+    if (!track || !trackings.length) return;
+
+    const latest = trackings[trackings.length - 1];
+    const current = categoryFor(latest.bmi);
+
+    setText('latest-bmi', latest.formattedBmi);
+    setText('latest-date', latest.formattedDate);
+    const categoryEl = document.getElementById('latest-category');
+    if (categoryEl) {
+        categoryEl.textContent = latest.category;
+        categoryEl.className = `cat ${latest.categoryCssClass}`;
+    }
+
+    track.replaceChildren(...BMI_CATEGORIES.map((c) => {
+        const segment = document.createElement('span');
+        segment.className = `bmi-scale__segment cat--${c.key}${c === current ? ' is-active' : ''}`;
+        segment.style.left = `${scalePercent(c.from)}%`;
+        segment.style.width = `${scalePercent(c.to) - scalePercent(c.from)}%`;
+        return segment;
+    }));
+
+    const boundaries = BMI_CATEGORIES.slice(1).map((c) => c.from);
+    const tickEls = [];
+    for (let value = SCALE_MIN + 1; value < SCALE_MAX; value += 1) {
+        const tick = document.createElement('span');
+        tick.className = 'bmi-scale__tick';
+        tick.style.left = `${scalePercent(value)}%`;
+        tickEls.push(tick);
+    }
+    boundaries.forEach((value) => {
+        const tick = document.createElement('span');
+        tick.className = 'bmi-scale__tick bmi-scale__tick--major';
+        tick.style.left = `${scalePercent(value)}%`;
+        tickEls.push(tick);
+    });
+    ticks.replaceChildren(...tickEls);
+
+    const labelValues = [SCALE_MIN, ...boundaries, SCALE_MAX];
+    labels.replaceChildren(...labelValues.map((value, i) => {
+        const label = document.createElement('span');
+        label.className = 'bmi-scale__label';
+        if (i === 0) label.classList.add('bmi-scale__label--start');
+        if (i === labelValues.length - 1) label.classList.add('bmi-scale__label--end');
+        label.style.left = `${scalePercent(value)}%`;
+        label.textContent = Number.isInteger(value) ? String(value) : formatNumber(value);
+        return label;
+    }));
+
+    const legend = document.getElementById('scale-legend');
+    if (legend) {
+        const ranges = {
+            under: 'unter 18,5',
+            normal: '18,5 bis 24,9',
+            over: '25 bis 29,9',
+            obese: 'ab 30'
+        };
+        legend.replaceChildren(...BMI_CATEGORIES.map((c) => {
+            const item = document.createElement('li');
+            item.className = `scale-legend__item${c === current ? ' is-active' : ''}`;
+            const name = document.createElement('span');
+            name.className = `cat cat--${c.key}`;
+            name.textContent = c.label;
+            const range = document.createElement('span');
+            range.className = 'meta';
+            range.textContent = ranges[c.key];
+            item.append(name, range);
+            return item;
+        }));
+    }
+
+    marker.style.left = `${scalePercent(latest.bmi)}%`;
+    marker.hidden = false;
+
+    const note = document.getElementById('scale-note');
+    if (wishBmi !== null) {
+        target.style.left = `${scalePercent(wishBmi)}%`;
+        target.hidden = false;
+        const diff = latest.bmi - wishBmi;
+        if (note) {
+            note.textContent = Math.abs(diff) < 0.05
+                ? `Wunsch-BMI ${formatNumber(wishBmi)} erreicht`
+                : `Wunsch-BMI ${formatNumber(wishBmi)} · noch ${formatNumber(Math.abs(diff))} Punkte entfernt`;
+        }
+    } else {
+        target.hidden = true;
+        if (note) note.textContent = 'Wunsch-BMI in den Einstellungen festlegen, um ihn hier zu sehen';
+    }
 }
 
 /**
@@ -87,30 +253,28 @@ function initDashboard() {
 function renderOverviewStats(trackings) {
     if (!trackings || trackings.length === 0) return;
 
+    const first = trackings[0];
     const latest = trackings[trackings.length - 1];
     const previous = trackings.length > 1 ? trackings[trackings.length - 2] : null;
 
-    const latestBmiEl = document.getElementById('latest-bmi');
-    const latestCategoryEl = document.getElementById('latest-category');
-    const latestDateEl = document.getElementById('latest-date');
-    const trackingCountEl = document.getElementById('tracking-count');
-    const bmiTrendEl = document.getElementById('bmi-trend');
-    const bmiChangeEl = document.getElementById('bmi-change');
-
-    if (latestBmiEl) latestBmiEl.textContent = latest.formattedBmi;
-    if (latestCategoryEl) {
-        latestCategoryEl.textContent = latest.category;
-        latestCategoryEl.className = `badge ${latest.categoryCssClass}`;
+    if (previous) {
+        setText('bmi-change', formatNumber(latest.bmi - previous.bmi, { signed: true }));
+        setText('bmi-change-ref', `BMI seit ${formatShortDate(previous.date)}`);
+    } else {
+        setText('bmi-change', '–');
+        setText('bmi-change-ref', 'Noch keine zweite Messung');
     }
-    if (latestDateEl) latestDateEl.textContent = latest.formattedDate;
-    if (trackingCountEl) trackingCountEl.textContent = `${trackings.length} trackings recorded`;
 
-    if (previous && bmiTrendEl && bmiChangeEl) {
-        const diff = latest.bmi - previous.bmi;
-        const sign = diff > 0 ? '+' : '';
-        bmiTrendEl.textContent = diff < 0 ? 'Decreasing' : diff > 0 ? 'Increasing' : 'Stable';
-        bmiChangeEl.textContent = `${sign}${diff.toFixed(1)} since last entry`;
+    setText('latest-weight', latest.formattedWeight);
+    if (first !== latest && first.weightKg !== null && latest.weightKg !== null) {
+        setText('weight-change', `${formatNumber(latest.weightKg - first.weightKg, { signed: true })} kg seit ${formatShortDate(first.date)}`);
+    } else {
+        setText('weight-change', 'Erste Messung');
     }
+
+    setText('tracking-count', String(trackings.length));
+    const days = Math.round((latest.date - first.date) / 86400000);
+    setText('tracking-span', days > 0 ? `in ${days} Tagen` : 'heute');
 }
 
 /**
@@ -134,36 +298,99 @@ function renderTrackingsTable(trackings) {
         row.appendChild(dateCell);
 
         const bmiCell = document.createElement('td');
-        const bmiStrong = document.createElement('strong');
-        bmiStrong.textContent = entry.formattedBmi;
-        bmiCell.appendChild(bmiStrong);
+        bmiCell.className = 'num';
+        bmiCell.textContent = entry.formattedBmi;
         row.appendChild(bmiCell);
 
         const categoryCell = document.createElement('td');
-        const categoryBadge = document.createElement('span');
-        categoryBadge.className = `badge ${entry.categoryCssClass}`;
-        categoryBadge.textContent = entry.category;
-        categoryCell.appendChild(categoryBadge);
+        const category = document.createElement('span');
+        category.className = `cat ${entry.categoryCssClass}`;
+        category.textContent = entry.category;
+        categoryCell.appendChild(category);
         row.appendChild(categoryCell);
 
         const weightCell = document.createElement('td');
-        weightCell.textContent = entry.weightKg !== null ? `${entry.weightKg} kg` : '–';
+        weightCell.className = 'num muted';
+        weightCell.textContent = entry.formattedWeight;
         row.appendChild(weightCell);
 
         tbody.appendChild(row);
     });
 }
 
+/** Liest eine Farbe aus den Design-Tokens. */
+function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Hex-Farbe mit Deckkraft. */
+function withAlpha(hex, alpha) {
+    const value = hex.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /**
  * Renders the BMI progression chart.
  * @param {BmiTracking[]} trackings
+ * @param {number|null} wishBmi
  */
-function renderChart(trackings) {
+function renderChart(trackings, wishBmi) {
     const canvas = document.getElementById('myChart');
     if (!canvas || typeof Chart === 'undefined') return;
 
-    const labels = trackings.map((t) => t.formattedDate);
+    const existing = Chart.getChart(canvas);
+    if (existing) existing.destroy();
+
+    const accent = token('--accent');
+    const text = token('--text');
+    const muted = token('--text-3');
+    const surface = token('--surface');
+    const bg = token('--bg');
+    const line = token('--line');
+    const mono = token('--font-mono');
+
+    const labels = trackings.map((t) => formatShortDate(t.date));
     const bmiValues = trackings.map((t) => t.bmi);
+    const lastIndex = bmiValues.length - 1;
+
+    const legendTarget = document.getElementById('legend-target');
+    if (legendTarget) legendTarget.hidden = wishBmi === null;
+
+    const rangeValues = wishBmi !== null ? [...bmiValues, wishBmi] : bmiValues;
+    const yMin = Math.floor(Math.min(...rangeValues) - 1);
+    const yMax = Math.ceil(Math.max(...rangeValues) + 1);
+
+    /* Normalbereich als ruhiges Band hinter der Linie, Wunsch-BMI als gestrichelte Linie */
+    const referencePlugin = {
+        id: 'bmiReferences',
+        beforeDatasetsDraw(chart) {
+            const { ctx, chartArea, scales: { y } } = chart;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+            ctx.clip();
+
+            const bandTop = y.getPixelForValue(25);
+            const bandBottom = y.getPixelForValue(18.5);
+            ctx.fillStyle = withAlpha(accent, 0.08);
+            ctx.fillRect(chartArea.left, bandTop, chartArea.width, bandBottom - bandTop);
+
+            if (wishBmi !== null) {
+                const yPos = Math.round(y.getPixelForValue(wishBmi)) + 0.5;
+                ctx.strokeStyle = muted;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(chartArea.left, yPos);
+                ctx.lineTo(chartArea.right, yPos);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    };
 
     new Chart(canvas, {
         type: 'line',
@@ -171,52 +398,67 @@ function renderChart(trackings) {
             labels: labels,
             datasets: [
                 {
-                    label: 'BMI History',
+                    label: 'BMI',
                     data: bmiValues,
-                    borderColor: '#2563eb',
-                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                    borderWidth: 3,
-                    fill: true,
-                    tension: 0.3,
-                    pointBackgroundColor: '#2563eb',
-                    pointBorderColor: '#ffffff',
-                    pointBorderWidth: 2,
-                    pointRadius: 5,
-                    pointHoverRadius: 7
+                    borderColor: accent,
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.35,
+                    pointRadius: bmiValues.map((_, i) => (i === lastIndex ? 5 : 3)),
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: bmiValues.map((_, i) => (i === lastIndex ? accent : surface)),
+                    pointBorderColor: accent,
+                    pointBorderWidth: 2
                 }
             ]
         },
+        plugins: [referencePlugin],
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: { padding: { top: 8, right: 8 } },
+            animation: { duration: 500, easing: 'easeOutQuart' },
+            interaction: { mode: 'index', intersect: false },
             scales: {
                 y: {
-                    min: Math.floor(Math.min(...bmiValues) - 2),
-                    max: Math.ceil(Math.max(...bmiValues) + 2),
+                    min: yMin,
+                    max: yMax,
+                    border: { display: false },
+                    grid: { color: line, drawTicks: false },
                     ticks: {
-                        stepSize: 1
-                    },
-                    title: {
-                        display: true,
-                        text: 'BMI'
+                        stepSize: 1,
+                        padding: 12,
+                        color: muted,
+                        font: { family: mono, size: 12 },
+                        callback: (value) => String(value)
                     }
                 },
                 x: {
-                    title: {
-                        display: true,
-                        text: 'Tracked Date'
+                    border: { display: false },
+                    grid: { display: false },
+                    ticks: {
+                        padding: 8,
+                        color: muted,
+                        font: { family: mono, size: 12 }
                     }
                 }
             },
             plugins: {
-                legend: {
-                    display: true,
-                    position: 'top'
-                },
+                legend: { display: false },
                 tooltip: {
+                    backgroundColor: text,
+                    titleColor: bg,
+                    bodyColor: bg,
+                    titleFont: { family: mono, size: 12, weight: '400' },
+                    bodyFont: { size: 13, weight: '500' },
+                    padding: 12,
+                    cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
-                        label: function (context) {
-                            return ` BMI: ${context.parsed.y}`;
+                        title: (items) => trackings[items[0].dataIndex].formattedDate,
+                        label: (context) => {
+                            const entry = trackings[context.dataIndex];
+                            return `BMI ${entry.formattedBmi} · ${entry.formattedWeight}`;
                         }
                     }
                 }

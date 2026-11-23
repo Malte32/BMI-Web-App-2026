@@ -3,20 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Einstellungen</title>
+    <title>Einstellungen – BMI Tracker</title>
+    <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="settings.css" />
     <script src="../shared/app-settings.js"></script>
     <script src="../shared/storage.js"></script>
   </head>
   <body>
-    <header class="app-header page-header">
-      <h1 class="page-title" id="settings-title">Einstellungen</h1>
-    </header>
+    <div class="page settings-page">
+      <header class="page-header">
+        <h1 class="page-title" id="settings-title">Einstellungen</h1>
+        <p class="page-meta">Konto, Angaben für die BMI-Berechnung und Darstellung</p>
+      </header>
 
-    <main class="app-main page-body">
       <div class="settings-stack">
         <form class="settings-form" id="settings-form" novalidate>
-          <section class="settings-group">
+          <section class="card settings-group">
             <h2 class="settings-group__title">Konto</h2>
 
             <div class="field">
@@ -33,7 +35,7 @@
             </div>
 
             <div class="field">
-              <label class="field__label" for="email">E-Mail Adresse</label>
+              <label class="field__label" for="email">E-Mail-Adresse</label>
               <input
                 class="field__input"
                 type="email"
@@ -46,17 +48,17 @@
             </div>
           </section>
 
-          <section class="settings-group">
+          <section class="card settings-group">
             <h2 class="settings-group__title">Persönliche Angaben</h2>
 
             <div class="field">
-              <label class="field__label" for="wish-bmi">Wunsch BMI</label>
+              <label class="field__label" for="wish-bmi">Wunsch-BMI</label>
               <input class="field__input" type="number" id="wish-bmi" name="wishBmi" min="10" max="60" step="0.1" />
               <p class="field__error" id="wish-bmi-error" aria-live="polite"></p>
             </div>
 
             <div class="field">
-              <label class="field__label" for="height">Größe (cm)</label>
+              <label class="field__label" for="height">Größe in cm</label>
               <input class="field__input" type="number" id="height" name="height" min="50" max="260" />
               <p class="field__error" id="height-error" aria-live="polite"></p>
             </div>
@@ -78,27 +80,29 @@
             </div>
           </section>
 
-          <section class="settings-group">
+          <section class="card settings-group">
             <h2 class="settings-group__title">Darstellung</h2>
 
             <div class="field">
-              <div class="theme-options">
+              <span class="field__label" id="theme-label">Farbschema</span>
+              <div class="theme-options" role="radiogroup" aria-labelledby="theme-label">
                 <input class="theme-options__input" type="radio" id="theme-light" name="theme" value="light" />
-                <label class="theme-options__button" for="theme-light">Light</label>
+                <label class="theme-options__button" for="theme-light">Hell</label>
 
                 <input class="theme-options__input" type="radio" id="theme-dark" name="theme" value="dark" />
-                <label class="theme-options__button" for="theme-dark">Dark</label>
+                <label class="theme-options__button" for="theme-dark">Dunkel</label>
               </div>
             </div>
           </section>
 
-          <button class="button" type="submit">Speichern</button>
-
-          <p class="settings-status" id="settings-status" role="status" aria-live="polite"></p>
+          <div class="settings-actions">
+            <button class="button" type="submit">Speichern</button>
+            <p class="settings-status" id="settings-status" role="status" aria-live="polite"></p>
+          </div>
         </form>
 
         <form class="settings-form" id="password-form" novalidate>
-          <section class="settings-group">
+          <section class="card settings-group">
             <h2 class="settings-group__title">Passwort ändern</h2>
 
             <div class="field">
@@ -122,7 +126,7 @@
                 name="newPassword"
                 autocomplete="new-password"
               />
-              <p class="field__hint">Mindestens 8 Zeichen.</p>
+              <p class="field__hint">Mindestens 8 Zeichen</p>
               <p class="field__error" id="new-password-error" aria-live="polite"></p>
             </div>
 
@@ -146,13 +150,13 @@
             </div>
           </section>
 
-          <button class="button" type="submit">Passwort ändern</button>
-
-          <p class="settings-status" id="password-status" role="status" aria-live="polite"></p>
-
+          <div class="settings-actions">
+            <button class="button" type="submit">Passwort ändern</button>
+            <p class="settings-status" id="password-status" role="status" aria-live="polite"></p>
+          </div>
         </form>
       </div>
-    </main>
+    </div>
 
     <script src="settings.js"></script>
   </body>

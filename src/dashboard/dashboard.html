@@ -1,68 +1,105 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BMI Dashboard</title>
+    <title>Übersicht – BMI Tracker</title>
+    <link rel="stylesheet" href="../shared/theme.css">
     <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-    <div class="dashboard-wrapper">
-        <header class="dashboard-title-bar">
-            <h1>BMI Dashboard</h1>
-            <p class="subtitle">Overview of your recent BMI trackings</p>
+    <div class="page dashboard">
+        <header class="page-header">
+            <h1 class="page-title">Übersicht</h1>
+            <p class="page-meta" id="period">–</p>
         </header>
 
-        <!-- Stats Overview -->
-        <section class="stats-grid">
-            <div class="stat-card">
-                <span class="stat-label">Latest BMI</span>
-                <span class="stat-value" id="latest-bmi">--</span>
-                <span class="stat-subtext" id="latest-category">--</span>
-            </div>
-            <div class="stat-card">
-                <span class="stat-label">Last Tracked Date</span>
-                <span class="stat-value small" id="latest-date">--</span>
-                <span class="stat-subtext" id="tracking-count">--</span>
-            </div>
-            <div class="stat-card">
-                <span class="stat-label">BMI Trend</span>
-                <span class="stat-value small" id="bmi-trend">--</span>
-                <span class="stat-subtext" id="bmi-change">--</span>
+        <!-- Aktueller BMI auf der Skala, daneben Kennzahlen -->
+        <section class="dash-top">
+            <article class="card scale-card">
+                <div class="card-head">
+                    <h2 class="card-title">Aktueller BMI</h2>
+                    <span class="meta" id="latest-date">–</span>
+                </div>
+
+                <div class="scale-figure">
+                    <span class="scale-figure__value num" id="latest-bmi">–</span>
+                    <span class="cat" id="latest-category">–</span>
+                </div>
+
+                <div class="bmi-scale" id="bmi-scale" aria-hidden="true">
+                    <div class="bmi-scale__track" id="scale-track"></div>
+                    <div class="bmi-scale__ticks" id="scale-ticks"></div>
+                    <div class="bmi-scale__labels" id="scale-labels"></div>
+                    <span class="bmi-scale__target" id="scale-target" hidden></span>
+                    <span class="bmi-scale__marker" id="scale-marker" hidden></span>
+                </div>
+
+                <p class="scale-note" id="scale-note"></p>
+
+                <ul class="scale-legend" id="scale-legend"></ul>
+            </article>
+
+            <div class="stat-stack">
+                <article class="card stat">
+                    <span class="stat__label">Veränderung</span>
+                    <span class="stat__value num" id="bmi-change">–</span>
+                    <span class="stat__sub" id="bmi-change-ref">–</span>
+                </article>
+                <article class="card stat">
+                    <span class="stat__label">Gewicht</span>
+                    <span class="stat__value num" id="latest-weight">–</span>
+                    <span class="stat__sub" id="weight-change">–</span>
+                </article>
+                <article class="card stat">
+                    <span class="stat__label">Messungen</span>
+                    <span class="stat__value num" id="tracking-count">–</span>
+                    <span class="stat__sub" id="tracking-span">–</span>
+                </article>
             </div>
         </section>
 
-        <!-- Chart Section -->
-        <section class="dashboard-card chart-card">
-            <h2>BMI Progression Over Time</h2>
+        <!-- Verlauf -->
+        <section class="card chart-card">
+            <div class="card-head">
+                <h2 class="card-title">BMI-Verlauf</h2>
+                <div class="legend meta">
+                    <span class="legend__item"><i class="legend__line"></i>BMI</span>
+                    <span class="legend__item"><i class="legend__band"></i>Normalbereich 18,5–25</span>
+                    <span class="legend__item" id="legend-target" hidden><i class="legend__dash"></i>Wunsch-BMI</span>
+                </div>
+            </div>
             <div class="chart-container">
-                <canvas id="myChart"></canvas>
+                <canvas id="myChart" role="img" aria-label="Liniendiagramm des BMI-Verlaufs"></canvas>
             </div>
         </section>
 
-        <!-- Recent Trackings Table Section -->
-        <section class="dashboard-card table-card">
-            <h2>Recent Trackings</h2>
-            <div class="table-container">
-                <table class="recent-trackings-table">
+        <!-- Letzte Messungen -->
+        <section class="card table-card">
+            <div class="card-head">
+                <h2 class="card-title">Letzte Messungen</h2>
+            </div>
+            <div class="table-scroll">
+                <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Date Tracked</th>
-                            <th>BMI</th>
-                            <th>Category</th>
-                            <th>Weight</th>
+                            <th>Datum</th>
+                            <th class="num">BMI</th>
+                            <th>Kategorie</th>
+                            <th class="num">Gewicht</th>
                         </tr>
                     </thead>
                     <tbody id="recent-trackings-body">
-                        <!-- Populated by dashboard.js using BmiTracking stub data -->
+                        <!-- Wird von dashboard.js mit BmiTracking-Beispieldaten gefüllt -->
                     </tbody>
                 </table>
             </div>
         </section>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="../shared/app-settings.js"></script>
+    <script src="../shared/storage.js"></script>
     <script src="dashboard.js"></script>
 </body>
 </html>
-

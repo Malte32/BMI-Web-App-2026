@@ -3,35 +3,41 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gewicht eingeben – BMI Web App</title>
-    <link rel="stylesheet" href="../../public/css/styles.min.css">
+    <title>Messung eintragen – BMI Tracker</title>
+    <link rel="stylesheet" href="../shared/theme.css">
+    <link rel="stylesheet" href="./forms.css">
     <script src="./forms.js" defer></script>
     <script src="../shared/app-settings.js"></script>
     <script src="../shared/storage.js"></script>
   </head>
-  <body class="bg-slate-50 p-8 text-slate-900">
-    <main class="mx-auto max-w-sm">
-      <h1 class="text-2xl font-bold">Gewicht</h1>
-      <form id="weight-form" class="mt-4">
-        <label for="weight" class="sr-only">Gewicht in Kilogramm</label>
-        <div class="flex items-center gap-2">
-          <input
-            id="weight"
-            name="weight"
-            type="number"
-            min="0.1"
-            step="0.1"
-            inputmode="decimal"
-            placeholder="z. B. 75,5"
-            required
-            class="w-full min-w-0 rounded border border-slate-300 bg-white px-3 py-2 focus:outline-blue-700"
-          >
-          <span aria-hidden="true" class="text-slate-600">kg</span>
-          <button type="submit" class="rounded bg-blue-700 px-3 py-2 text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">OK</button>
+  <body>
+    <div class="page forms-page">
+      <header class="page-header">
+        <h1 class="page-title">Messung eintragen</h1>
+        <p class="page-meta">Der BMI wird mit der Größe aus den Einstellungen berechnet</p>
+      </header>
+
+      <form id="weight-form" class="card weight-card">
+        <label for="weight" class="field__label">Gewicht</label>
+        <div class="weight-row">
+          <div class="unit-input">
+            <input
+              id="weight"
+              name="weight"
+              type="number"
+              min="0.1"
+              step="0.1"
+              inputmode="decimal"
+              placeholder="75,5"
+              required
+              class="field__input unit-input__field"
+            >
+            <span aria-hidden="true" class="unit-input__unit">kg</span>
+          </div>
+          <button type="submit" class="button weight-submit">Speichern</button>
         </div>
-        <p id="weight-result" role="status" class="mt-2 text-sm text-slate-600"></p>
+        <p id="weight-result" role="status" class="weight-result"></p>
       </form>
-      <a class="mt-4 inline-block text-blue-700 underline" href="../index/index.html">Zur Startseite</a>
-    </main>
+    </div>
   </body>
 </html>

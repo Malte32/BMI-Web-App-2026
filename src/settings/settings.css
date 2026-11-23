@@ -1,114 +1,17 @@
-:root {
-  color-scheme: light dark;
-
-  /* Farben angelehnt an das Dashboard */
-  --color-bg: #f4f6f8;
-  --color-surface: #ffffff;
-  --color-text: #1f2937;
-  --color-muted: #6b7280;
-  --color-border: #e5e7eb;
-  --color-hover: #f3f4f6;
-  --color-accent: #1f2937;
-  --color-danger: #b42318;
-  --color-success: #1a7f4b;
-
-  --radius: 8px;
-  --radius-card: 16px;
-  --spacing: 16px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --color-bg: #0b0f17;
-    --color-surface: #1f2937;
-    --color-text: #f3f4f6;
-    --color-muted: #9ca3af;
-    --color-border: #374151;
-    --color-hover: #273244;
-    --color-accent: #e5e7eb;
-    --color-danger: #ff8a80;
-    --color-success: #6ee7a8;
-      }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --color-bg: #0b0f17;
-  --color-surface: #1f2937;
-  --color-text: #f3f4f6;
-  --color-muted: #9ca3af;
-  --color-border: #374151;
-  --color-hover: #273244;
-  --color-accent: #e5e7eb;
-  --color-danger: #ff8a80;
-  --color-success: #6ee7a8;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  min-height: 100vh;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/* --- Seite ----------------------------------------------------------- */
-
-.app-header {
-  display: flex;
-  align-items: center;
-  padding: var(--spacing) 30px;
-}
-
-.app-main {
-  padding: 0 30px;
-}
-
-.page-header {
-  gap: var(--spacing);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.page-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.page-body {
-  padding-top: 30px;
-  padding-bottom: 30px;
-}
-
-/* --- Formular ---------------------------------------------------- */
+/* Einstellungen. Farben, Felder und Buttons kommen aus ../shared/theme.css */
 
 /* Zwei Spalten: Einstellungen links, Passwort rechts; schmal untereinander */
 .settings-stack {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
   align-items: start;
-  gap: calc(var(--spacing) * 2);
-  max-width: 1280px;
+  gap: 24px;
 }
 
 .settings-form {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--spacing) * 1.5);
+  gap: 16px;
 }
 
 /* Felder nebeneinander, Titel über volle Breite */
@@ -116,88 +19,46 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   align-items: start;
-  gap: var(--spacing) calc(var(--spacing) * 1.5);
-  padding: 30px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  gap: 20px 16px;
 }
 
 .settings-group__title {
   grid-column: 1 / -1;
-  margin: 0;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin-bottom: -4px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
 }
 
-.field {
+.settings-actions {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.field__label {
-  font-size: 0.9rem;
-}
-
-.field__input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
-}
-
-.field__input:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .settings-status {
-  margin: 0;
-  min-height: 1.2em;
-  font-size: 0.85rem;
-  color: var(--color-muted);
+  color: var(--text-2);
+  font-size: 13px;
 }
 
-.button {
-  align-self: flex-start;
-  padding: 12px 24px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius);
-  background: var(--color-accent);
-  color: var(--color-surface);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s ease;
+.settings-status--error {
+  color: var(--negative);
 }
 
-.button:hover {
-  opacity: 0.88;
+.settings-status--success {
+  color: var(--positive);
 }
 
-.button:active {
-  transform: scale(0.98);
-}
-
-.button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-/* --- Modus-Auswahl ---------------------------------------------------- */
+/* --- Farbschema: Segment-Schalter ------------------------------------- */
 
 .theme-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--raised);
 }
 
 .theme-options__input {
@@ -207,66 +68,43 @@ body {
 }
 
 .theme-options__button {
-  padding: 10px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-2);
   cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
 }
 
 .theme-options__button:hover {
-  background: var(--color-hover);
+  color: var(--text);
 }
 
 .theme-options__input:checked + .theme-options__button {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-surface);
-  font-weight: 600;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
 }
 
 .theme-options__input:focus-visible + .theme-options__button {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* --- Hinweise und Fehlermeldungen ------------------------------------- */
-
-.field__hint {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-muted);
-}
-
-.field__error {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-danger);
-}
-
-.field__error:empty {
-  display: none;
-}
-
-.field__input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.settings-status--error {
-  color: var(--color-danger);
-}
-
-.settings-status--success {
-  color: var(--color-success);
-}
-
-/* --- Checkbox ---------------------------------------------------- */
+/* --- Checkbox --------------------------------------------------------- */
 
 .checkbox {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.9rem;
+  color: var(--text-2);
   cursor: pointer;
 }
 
@@ -274,25 +112,6 @@ body {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--color-text);
+  accent-color: var(--accent);
   cursor: pointer;
-}
-
-.checkbox__input:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-
-/* --- Responsive ------------------------------------------------------ */
-
-@media (max-width: 768px) {
-  .app-header,
-  .app-main {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-
-  .settings-group {
-    padding: 20px;
-  }
 }
