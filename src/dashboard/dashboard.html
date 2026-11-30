@@ -14,6 +14,8 @@
             <p class="page-meta" id="period">–</p>
         </header>
 
+        <p class="dashboard-status" id="dashboard-status" role="status" aria-live="polite"></p>
+
         <!-- Aktueller BMI auf der Skala, daneben Kennzahlen -->
         <section class="dash-top">
             <article class="card scale-card">
@@ -90,7 +92,7 @@
                         </tr>
                     </thead>
                     <tbody id="recent-trackings-body">
-                        <!-- Wird von dashboard.js mit BmiTracking-Beispieldaten gefüllt -->
+                        <!-- Gespeicherte Einträge aus der gemeinsamen Datenquelle -->
                     </tbody>
                 </table>
             </div>

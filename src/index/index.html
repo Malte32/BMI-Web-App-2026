@@ -68,7 +68,7 @@
                 const container = document.getElementById("custom-body");
                 if (!container) return;
 
-                const response = await fetch(url);
+                const response = await fetch(url, { cache: "no-store" });
                 if (!response.ok) {
                     throw new Error(`Failed to load ${url}: ${response.status} ${response.statusText}`);
                 }
@@ -108,6 +108,9 @@
 
                 // Load and execute scripts in order
                 for (const script of scripts) {
+                    // ES-Module (z. B. der Vite-Client /@vite/client) laufen nicht über new Function
+                    // und sind auf der Startseite ohnehin schon geladen.
+                    if (script.type === "module") continue;
                     const src = script.getAttribute("src");
                     if (src) {
                         const scriptUrl = new URL(src, new URL(url, window.location.href)).href;
@@ -126,14 +129,13 @@
                             });
                         } else {
                             try {
-                                const scriptRes = await fetch(scriptUrl);
-                                if (scriptRes.ok) {
-                                    const scriptContent = await scriptRes.text();
-                                    const fn = new Function(scriptContent);
-                                    fn();
-                                }
+                                const scriptRes = await fetch(scriptUrl, { cache: "no-store" });
+                                if (!scriptRes.ok) throw new Error(`Script konnte nicht geladen werden: ${scriptUrl}`);
+                                const scriptContent = await scriptRes.text();
+                                // Jede Seite beim Öffnen neu initialisieren; Variablen bleiben lokal.
+                                new Function(scriptContent)();
                             } catch (scriptErr) {
-                                console.error("Error executing script:", scriptUrl, scriptErr);
+                                console.error("Fehler beim Ausführen von", scriptUrl, scriptErr);
                             }
                         }
                     } else if (script.textContent.trim()) {

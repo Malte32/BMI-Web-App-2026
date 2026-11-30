@@ -1,8 +1,3 @@
-// github issues aktualisieren
-//
-// modul durch ki ersetzen (neuer branch)
-// -> direkt testen mit playwright
-
 /** Grenzen der BMI-Kategorien (WHO) und der dargestellte Bereich der Skala. */
 const BMI_CATEGORIES = [
     { key: 'under', label: 'Untergewicht', from: 15, to: 18.5 },
@@ -43,14 +38,14 @@ class BmiTracking {
      */
     constructor(date, bmi, weightKg = null, heightCm = null) {
         this.date = typeof date === 'string' ? new Date(date) : date;
-        this.bmi = Number(bmi);
-        this.weightKg = weightKg !== null ? Number(weightKg) : null;
-        this.heightCm = heightCm !== null ? Number(heightCm) : null;
+        this.bmi = bmi !== null && bmi !== '' && Number.isFinite(Number(bmi)) && Number(bmi) > 0 ? Number(bmi) : null;
+        this.weightKg = weightKg !== null && weightKg !== undefined && Number.isFinite(Number(weightKg)) ? Number(weightKg) : null;
+        this.heightCm = heightCm !== null && heightCm !== undefined && Number.isFinite(Number(heightCm)) ? Number(heightCm) : null;
     }
 
     get formattedDate() {
         if (isNaN(this.date.getTime())) {
-            return 'Ungültiges Datum';
+            return '–';
         }
         return this.date.toLocaleDateString('de-DE', {
             year: 'numeric',
@@ -60,7 +55,7 @@ class BmiTracking {
     }
 
     get formattedBmi() {
-        return formatNumber(this.bmi);
+        return this.bmi === null ? '–' : formatNumber(this.bmi);
     }
 
     get formattedWeight() {
@@ -68,31 +63,19 @@ class BmiTracking {
     }
 
     get category() {
-        return categoryFor(this.bmi).label;
+        return this.bmi === null ? '–' : categoryFor(this.bmi).label;
     }
 
     get categoryCssClass() {
-        return `cat--${categoryFor(this.bmi).key}`;
+        return this.bmi === null ? '' : `cat--${categoryFor(this.bmi).key}`;
     }
 }
 
-/**
- * Stub service providing mock tracking data for the dashboard.
- */
-class BmiTrackingStubService {
-    /**
-     * Returns recent BMI tracking records.
-     * @returns {BmiTracking[]}
-     */
-    static getRecentTrackings() {
-        return [
-            new BmiTracking('2026-10-10', 25.4, 81.5, 179),
-            new BmiTracking('2026-10-14', 25.1, 80.4, 179),
-            new BmiTracking('2026-10-18', 24.7, 79.2, 179),
-            new BmiTracking('2026-10-22', 24.3, 77.9, 179),
-            new BmiTracking('2026-10-26', 23.8, 76.3, 179)
-        ];
-    }
+/** Gespeicherte Einträge (gleiche Quelle wie die Tabelle), älteste zuerst. */
+function toTrackings(entries) {
+    return entries.map((entry) => new BmiTracking(entry.createdAt, entry.bmi, entry.weightKg, entry.heightCm))
+        .filter((entry) => Number.isFinite(entry.date.getTime()))
+        .sort((a, b) => a.date - b.date);
 }
 
 /** Wunsch-BMI aus den Einstellungen, falls gesetzt. */
@@ -107,18 +90,41 @@ async function loadWishBmi() {
     }
 }
 
-/**
- * Initializes and renders the dashboard with tracking data.
- */
-async function initDashboard() {
-    const trackings = BmiTrackingStubService.getRecentTrackings();
-    const wishBmi = await loadWishBmi();
-
+function renderAll(trackings, wishBmi) {
+    const withBmi = trackings.filter((t) => t.bmi !== null);
     renderPeriod(trackings);
-    renderScale(trackings, wishBmi);
-    renderOverviewStats(trackings);
+    renderScale(withBmi, wishBmi);
+    renderOverviewStats(trackings, withBmi);
     renderTrackingsTable(trackings);
-    renderChart(trackings, wishBmi);
+    renderChart(withBmi, wishBmi);
+}
+
+/**
+ * Lädt die gespeicherten Messungen und rendert die Übersicht.
+ * Ältere Anfragen werden verworfen, wenn inzwischen neu geladen wurde.
+ */
+let dashboardRequest = 0;
+async function initDashboard() {
+    const root = document.querySelector('.dashboard');
+    if (!root) return;
+    const request = ++dashboardRequest;
+    const status = root.querySelector('#dashboard-status');
+    if (status) status.textContent = 'Daten werden geladen …';
+    try {
+        const [entries, wishBmi] = await Promise.all([BmiStorage.getEntries(), loadWishBmi()]);
+        if (!root.isConnected || request !== dashboardRequest) return;
+        const trackings = toTrackings(entries);
+        renderAll(trackings, wishBmi);
+        if (status) {
+            status.textContent = trackings.length
+                ? ''
+                : 'Noch keine Messungen. Größe in den Einstellungen speichern, dann unter „Eintragen“ ein Gewicht erfassen.';
+        }
+    } catch (error) {
+        if (!root.isConnected || request !== dashboardRequest) return;
+        renderAll([], null);
+        if (status) status.textContent = `Daten konnten nicht geladen werden: ${error.message}`;
+    }
 }
 
 function setText(id, text) {
@@ -128,12 +134,17 @@ function setText(id, text) {
 
 /** Zeitraum als Seitenuntertitel, z. B. „10.–26. Oktober 2026 · 5 Messungen“. */
 function renderPeriod(trackings) {
-    if (!trackings.length) return;
+    if (!trackings.length) {
+        setText('period', '–');
+        return;
+    }
     const first = trackings[0].date;
     const last = trackings[trackings.length - 1].date;
     const long = { day: 'numeric', month: 'long', year: 'numeric' };
     let range;
-    if (first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth()) {
+    if (first.toDateString() === last.toDateString()) {
+        range = last.toLocaleDateString('de-DE', long);
+    } else if (first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth()) {
         range = `${first.getDate()}.–${last.toLocaleDateString('de-DE', long)}`;
     } else {
         range = `${first.toLocaleDateString('de-DE', long)} – ${last.toLocaleDateString('de-DE', long)}`;
@@ -157,17 +168,17 @@ function renderScale(trackings, wishBmi) {
     const labels = document.getElementById('scale-labels');
     const marker = document.getElementById('scale-marker');
     const target = document.getElementById('scale-target');
-    if (!track || !trackings.length) return;
+    if (!track) return;
 
-    const latest = trackings[trackings.length - 1];
-    const current = categoryFor(latest.bmi);
+    const latest = trackings.length ? trackings[trackings.length - 1] : null;
+    const current = latest ? categoryFor(latest.bmi) : null;
 
-    setText('latest-bmi', latest.formattedBmi);
-    setText('latest-date', latest.formattedDate);
+    setText('latest-bmi', latest ? latest.formattedBmi : '–');
+    setText('latest-date', latest ? latest.formattedDate : '–');
     const categoryEl = document.getElementById('latest-category');
     if (categoryEl) {
-        categoryEl.textContent = latest.category;
-        categoryEl.className = `cat ${latest.categoryCssClass}`;
+        categoryEl.textContent = latest ? latest.category : '–';
+        categoryEl.className = latest ? `cat ${latest.categoryCssClass}` : 'cat';
     }
 
     track.replaceChildren(...BMI_CATEGORIES.map((c) => {
@@ -227,13 +238,21 @@ function renderScale(trackings, wishBmi) {
         }));
     }
 
-    marker.style.left = `${scalePercent(latest.bmi)}%`;
-    marker.hidden = false;
+    if (latest) {
+        marker.style.left = `${scalePercent(latest.bmi)}%`;
+        marker.hidden = false;
+    } else {
+        marker.hidden = true;
+    }
 
     const note = document.getElementById('scale-note');
     if (wishBmi !== null) {
         target.style.left = `${scalePercent(wishBmi)}%`;
         target.hidden = false;
+        if (!latest) {
+            if (note) note.textContent = `Wunsch-BMI ${formatNumber(wishBmi)}`;
+            return;
+        }
         const diff = latest.bmi - wishBmi;
         if (note) {
             note.textContent = Math.abs(diff) < 0.05
@@ -248,20 +267,25 @@ function renderScale(trackings, wishBmi) {
 
 /**
  * Renders high-level summary statistics.
- * @param {BmiTracking[]} trackings
+ * @param {BmiTracking[]} trackings - alle Messungen
+ * @param {BmiTracking[]} withBmi - nur Messungen mit berechnetem BMI
  */
-function renderOverviewStats(trackings) {
-    if (!trackings || trackings.length === 0) return;
+function renderOverviewStats(trackings, withBmi) {
+    for (const id of ['bmi-change', 'bmi-change-ref', 'latest-weight', 'weight-change', 'tracking-span']) {
+        setText(id, '–');
+    }
+    setText('tracking-count', String(trackings.length));
+    if (trackings.length === 0) return;
 
     const first = trackings[0];
     const latest = trackings[trackings.length - 1];
-    const previous = trackings.length > 1 ? trackings[trackings.length - 2] : null;
 
-    if (previous) {
-        setText('bmi-change', formatNumber(latest.bmi - previous.bmi, { signed: true }));
+    if (withBmi.length > 1) {
+        const lastBmi = withBmi[withBmi.length - 1];
+        const previous = withBmi[withBmi.length - 2];
+        setText('bmi-change', formatNumber(lastBmi.bmi - previous.bmi, { signed: true }));
         setText('bmi-change-ref', `BMI seit ${formatShortDate(previous.date)}`);
     } else {
-        setText('bmi-change', '–');
         setText('bmi-change-ref', 'Noch keine zweite Messung');
     }
 
@@ -344,6 +368,10 @@ function renderChart(trackings, wishBmi) {
     const existing = Chart.getChart(canvas);
     if (existing) existing.destroy();
 
+    const legendTarget = document.getElementById('legend-target');
+    if (legendTarget) legendTarget.hidden = wishBmi === null;
+    if (!trackings.length) return;
+
     const accent = token('--accent');
     const text = token('--text');
     const muted = token('--text-3');
@@ -355,9 +383,6 @@ function renderChart(trackings, wishBmi) {
     const labels = trackings.map((t) => formatShortDate(t.date));
     const bmiValues = trackings.map((t) => t.bmi);
     const lastIndex = bmiValues.length - 1;
-
-    const legendTarget = document.getElementById('legend-target');
-    if (legendTarget) legendTarget.hidden = wishBmi === null;
 
     const rangeValues = wishBmi !== null ? [...bmiValues, wishBmi] : bmiValues;
     const yMin = Math.floor(Math.min(...rangeValues) - 1);
@@ -469,12 +494,20 @@ function renderChart(trackings, wishBmi) {
 
 // Initialize on DOM load
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initDashboard);
+    document.addEventListener('DOMContentLoaded', initDashboard, { once: true });
 } else {
     initDashboard();
 }
 
+// Neu laden, wenn ein anderer Tab den lokalen Speicher ändert – ohne Listener anzuhäufen.
+window.bmiDashboardEvents?.abort();
+window.bmiDashboardEvents = new AbortController();
+const dashboardRoot = document.querySelector('.dashboard');
+window.addEventListener('storage', () => {
+    if (dashboardRoot?.isConnected) initDashboard();
+}, { signal: window.bmiDashboardEvents.signal });
+
 // Export for module/test environments if supported
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { BmiTracking, BmiTrackingStubService, initDashboard };
+    module.exports = { BmiTracking, toTrackings, initDashboard };
 }

@@ -13,7 +13,8 @@ window.BmiStorage = (() => {
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
-      const error = new Error(`Datenbank-Anfrage fehlgeschlagen (${response.status}).`);
+      const details = await response.json().catch(() => null);
+      const error = new Error(details?.error || `Datenbank-Anfrage fehlgeschlagen (${response.status}).`);
       error.status = response.status;
       throw error;
     }

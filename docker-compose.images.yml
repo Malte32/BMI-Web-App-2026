@@ -1,0 +1,41 @@
+name: bmi-tracker
+services:
+  frontend:
+    image: ${BMI_IMAGE_PREFIX:-bmi-tracker}-frontend:${BMI_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BMI_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+  api:
+    image: ${BMI_IMAGE_PREFIX:-bmi-tracker}-api:${BMI_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      BMI_DB_NAME: bmi_app
+      BMI_DB_USER: bmi_user
+      BMI_DB_PASSWORD: ${BMI_DB_PASSWORD:-bmi_password}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bmi_app
+      POSTGRES_USER: bmi_user
+      POSTGRES_PASSWORD: ${BMI_DB_PASSWORD:-bmi_password}
+    volumes:
+      - bmi_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bmi_user -d bmi_app"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  bmi_data:

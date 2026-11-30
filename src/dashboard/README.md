@@ -25,7 +25,7 @@ Das Dashboard fungiert sowohl als Standard-Startansicht innerhalb des Hauptanwen
 ```
 src/dashboard/
 ├── dashboard.html    # Layout- und DOM-Struktur für Statistiken, Diagramm und Tabelle
-├── dashboard.js      # Datenmodelle, Stub-Services und DOM-Rendering-Logik
+├── dashboard.js      # Datenmodell, Speicheranbindung und DOM-Rendering-Logik
 ├── dashboard.css     # Komponenten-Styling, Grid-Layout, Cards und Kategorie-Badges
 └── README.md         # Dokumentation der Komponente (diese Datei)
 ```
@@ -35,7 +35,7 @@ src/dashboard/
 | Datei | Zweck |
 | :--- | :--- |
 | `dashboard.html` | Definiert die semantische HTML-Struktur: Header-Leiste, Statistik-Übersichts-Grid (`.stats-grid`), Container für das Diagramm (`#myChart`) und Tabelle für die letzten Einträge (`#recent-trackings-body`). Lädt `Chart.js` über CDN und bindet `dashboard.js` ein. |
-| `dashboard.js` | Enthält die zentrale Client-Logik:<ul><li>`BmiTracking`: Datenklasse zur Kapselung einzelner Tracking-Einträge mit formatierten Daten, BMI-Rundung und Kategorieberechnung.</li><li>`BmiTrackingStubService`: Stellt Mock-/Beispieldaten für Tracking-Einträge bereit.</li><li>`renderOverviewStats(trackings)`: Berechnet und zeigt aktuelle Werte, Trends und die Anzahl der Einträge an.</li><li>`renderTrackingsTable(trackings)`: Erzeugt dynamische Tabellenzeilen für den Tracking-Verlauf.</li><li>`renderChart(trackings)`: Initialisiert und rendert das Chart.js-Liniendiagramm.</li><li>`initDashboard()`: Koordiniert die Initialisierung des Dashboards nach dem Laden des DOM und exportiert Funktionen für modulare/Testumgebungen.</li></ul> |
+| `dashboard.js` | Enthält die zentrale Client-Logik:<ul><li>`BmiTracking`: Datenklasse zur Kapselung einzelner Tracking-Einträge mit formatierten Daten, BMI-Rundung und Kategorieberechnung.</li><li>`BmiStorage.getEntries()`: Lädt gespeicherte Einträge aus localStorage oder über die API; die Auswahl erfolgt in `src/shared/app-settings.js` (Docker verwendet `db`).</li><li>`renderOverviewStats(trackings)`: Berechnet und zeigt aktuelle Werte, Trends und die Anzahl der Einträge an.</li><li>`renderTrackingsTable(trackings)`: Erzeugt dynamische Tabellenzeilen für den Tracking-Verlauf.</li><li>`renderChart(trackings)`: Initialisiert und rendert das Chart.js-Liniendiagramm.</li><li>`initDashboard()`: Koordiniert die Initialisierung des Dashboards nach dem Laden des DOM und exportiert Funktionen für modulare/Testumgebungen.</li></ul> |
 | `dashboard.css` | Implementiert das Scoped CSS für den Dashboard-Container, die Statistik-Karten, das Tabellen-Styling mit Zeilen-Hover-Effekten, farbcodierte Badges und responsive Media Queries (`max-width: 640px`). |
 
 ---
@@ -83,9 +83,9 @@ npm run build
 
 Beachte bei der Erweiterung oder Wartung der Dashboard-Komponente folgende Richtlinien:
 
-1. **Ersetzen von Stub-Daten durch reale Daten**:
-   - `BmiTrackingStubService` wird aktuell als Platzhalter-Datenquelle verwendet.
-   - Bei der Anbindung von Backend-APIs, LocalStorage oder Datenbankdiensten sollte `BmiTrackingStubService.getRecentTrackings()` durch den geteilten State/API-Dienst ersetzt werden, während das `BmiTracking`-Modell beibehalten oder angepasst wird.
+1. **Gemeinsame Datenquelle**:
+   - Dashboard und Tabelle laden dieselben Einträge über `BmiStorage.getEntries()`.
+   - Einträge werden nach `createdAt` sortiert. Fehlender BMI wird als `–` dargestellt; leere Daten und Ladefehler erhalten eine Statusmeldung.
 2. **Chart-Verwaltung & Lifecycle**:
    - Achte darauf, dass Chart.js-Instanzen ordnungsgemäß verwaltet oder vor einem erneuten Rendern zerstört werden (`destroy()`), um Canvas-Wiederverwendungsfehler und Speicherlecks zu vermeiden.
 3. **Styling & Theme-Konsistenz**:

@@ -283,3 +283,14 @@
         height: 240px;
     }
 }
+
+/* Lade- und Hinweismeldung (leer = unsichtbar) */
+.dashboard-status {
+    margin: 0 0 16px;
+    color: var(--text-2);
+    font-size: 14px;
+}
+
+.dashboard-status:empty {
+    display: none;
+}

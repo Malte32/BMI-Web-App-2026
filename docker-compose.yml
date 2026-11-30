@@ -2,19 +2,39 @@ services:
   frontend:
     image: nginx:alpine
     container_name: bmi-frontend
-    restart: always
+    restart: unless-stopped
     ports:
-      - "0.0.0.0:8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
-      - ./src:/usr/share/nginx/html:ro
+      - ./src:/usr/share/nginx/html/src:ro
+      - ./public:/usr/share/nginx/html/public:ro
+      - ./docker/app-settings.js:/usr/share/nginx/html/src/shared/app-settings.js:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - nodered
+      api:
+        condition: service_healthy
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      BMI_DB_NAME: bmi_app
+      BMI_DB_USER: bmi_user
+      BMI_DB_PASSWORD: bmi_password
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
   nodered:
     image: nodered/node-red:latest
     container_name: bmi-nodered
-    restart: always
+    profiles: ["nodered"]
+    restart: unless-stopped
     ports:
       - "127.0.0.1:1880:1880"
     environment:
@@ -26,18 +46,24 @@ services:
     volumes:
       - nodered_data:/data
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
     image: postgres:16
     container_name: bmi-postgres
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_DB: bmi_app
       POSTGRES_USER: bmi_user
       POSTGRES_PASSWORD: bmi_password
     volumes:
       - bmi_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bmi_user -d bmi_app"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
 volumes:
   nodered_data:
